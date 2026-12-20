@@ -14,6 +14,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var updaterController: SPUStandardUpdaterController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let window = NSApp.windows.first {
+            window.styleMask.insert(.resizable)
+            window.minSize = NSSize(width: 700, height: 480)
+        }
+
         guard let info = Bundle.main.infoDictionary,
               let feed = info["SUFeedURL"] as? String,
               URL(string: feed)?.scheme == "https",
