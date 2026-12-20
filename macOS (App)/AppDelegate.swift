@@ -143,17 +143,7 @@ private struct MacSettingsView: View {
 
     var body: some View {
         NavigationView {
-            List(selection: $selectedPage) {
-                Section("CRM NOTIFICATOR") {
-                    ForEach(visiblePages) { page in
-                        Label(page.title, systemImage: page.symbol)
-                            .tag(Optional(page))
-                    }
-                }
-            }
-            .listStyle(.sidebar)
-            .searchable(text: $searchText, prompt: "Поиск")
-            .frame(minWidth: 205, idealWidth: 238, maxWidth: 270)
+            sidebar
 
             detailView
                 .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
@@ -161,6 +151,85 @@ private struct MacSettingsView: View {
         }
         .navigationViewStyle(DoubleColumnNavigationViewStyle())
         .task { refreshExtensionState() }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                Image(nsImage: NSImage(named: NSImage.applicationIconName) ?? NSImage())
+                    .resizable()
+                    .frame(width: 32, height: 32)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                Text("CRM Notificator")
+                    .font(.headline)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 8)
+            .padding(.bottom, 20)
+
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Поиск", text: $searchText)
+                    .textFieldStyle(.plain)
+            }
+            .font(.callout)
+            .padding(.horizontal, 8)
+            .frame(height: 29)
+            .background(Color.secondary.opacity(0.11))
+            .clipShape(RoundedRectangle(cornerRadius: 7))
+            .padding(.bottom, 22)
+
+            Text("CRM NOTIFICATOR")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 9)
+                .padding(.bottom, 7)
+
+            VStack(spacing: 3) {
+                ForEach(visiblePages) { page in
+                    Button {
+                        selectedPage = page
+                    } label: {
+                        HStack(spacing: 9) {
+                            Image(systemName: page.symbol)
+                                .frame(width: 17)
+                            Text(page.title)
+                            Spacer(minLength: 0)
+                        }
+                        .font(.system(size: 12))
+                        .foregroundStyle(selectedPage == page ? Color.accentColor : Color.primary)
+                        .padding(.horizontal, 9)
+                        .frame(height: 31)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background {
+                            if selectedPage == page {
+                                RoundedRectangle(cornerRadius: 7)
+                                    .fill(Color.accentColor.opacity(0.14))
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 7))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Spacer(minLength: 10)
+
+            HStack(spacing: 7) {
+                Circle().fill(Color.green).frame(width: 7, height: 7)
+                Text("Уведомления Easy-MO")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 9)
+            .padding(.bottom, 3)
+        }
+        .padding(.horizontal, 11)
+        .padding(.top, 18)
+        .padding(.bottom, 12)
+        .frame(minWidth: 205, idealWidth: 238, maxWidth: 270, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(nsColor: .controlBackgroundColor))
     }
 
     @ViewBuilder
