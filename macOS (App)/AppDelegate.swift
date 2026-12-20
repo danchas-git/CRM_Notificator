@@ -37,17 +37,32 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 updaterConfigured: updaterController != nil,
                 version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0",
                 automaticChecks: updaterController?.updater.automaticallyChecksForUpdates ?? false,
-                onCheckUpdates: { [weak self] in self?.checkForUpdates() },
+                onCheckUpdates: { [weak self] in _ = self?.checkForUpdates() },
                 onAutomaticChecksChanged: { [weak self] enabled in
-                    self?.updaterController?.updater.automaticallyChecksForUpdates = enabled
+                    self?.setAutomaticChecks(enabled)
                 },
                 onOpenSafariSettings: { [weak self] in self?.openSafariSettings() }
             )
         )
     }
 
-    private func checkForUpdates() {
-        updaterController?.checkForUpdates(nil)
+    @discardableResult
+    func checkForUpdates() -> Bool {
+        guard let updaterController else { return false }
+        updaterController.checkForUpdates(nil)
+        return true
+    }
+
+    func setAutomaticChecks(_ enabled: Bool) {
+        updaterController?.updater.automaticallyChecksForUpdates = enabled
+    }
+
+    func updaterState() -> [String: Any] {
+        [
+            "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0",
+            "configured": updaterController != nil,
+            "automaticChecks": updaterController?.updater.automaticallyChecksForUpdates ?? false
+        ]
     }
 
     private func openSafariSettings() {
