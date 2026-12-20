@@ -1,20 +1,80 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
-
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-
     <link rel="stylesheet" href="../Style.css">
     <script src="../Script.js" defer></script>
 </head>
 <body>
-    <img src="../Icon.png" width="128" height="128" alt="CRM_Notificator Icon">
-    <p class="platform-ios">You can turn on CRM_Notificator’s Safari extension in Settings.</p>
-    <p class="platform-mac state-unknown">You can turn on CRM_Notificator’s extension in Safari Extensions preferences.</p>
-    <p class="platform-mac state-on">CRM_Notificator’s extension is currently on. You can turn it off in Safari Extensions preferences.</p>
-    <p class="platform-mac state-off">CRM_Notificator’s extension is currently off. You can turn it on in Safari Extensions preferences.</p>
-    <button class="platform-mac open-preferences">Quit and Open Safari Extensions Preferences…</button>
+    <header class="app-header">
+        <img src="../Icon.png" width="56" height="56" alt="">
+        <div class="app-title">
+            <h1>CRM Notificator</h1>
+            <p>Уведомления о сообщениях Easy-MO</p>
+        </div>
+    </header>
+
+    <nav class="navigation" aria-label="Разделы приложения">
+        <button class="nav-button selected" type="button" data-page="home">Подключение</button>
+        <button class="nav-button platform-mac" type="button" data-page="updates">Обновление</button>
+        <button class="nav-button" type="button" data-page="help">Помощь</button>
+    </nav>
+
+    <main>
+        <section class="page" id="page-home">
+            <h2>Расширение Safari</h2>
+            <p class="platform-ios">Включите CRM Notificator в настройках расширений Safari.</p>
+            <p class="platform-mac state-unknown">Проверяем состояние расширения Safari…</p>
+            <p class="platform-mac state-on">Расширение Safari включено.</p>
+            <p class="platform-mac state-off">Расширение Safari выключено. Включите его в настройках Safari.</p>
+            <button class="platform-mac open-preferences" type="button">Открыть настройки расширений Safari</button>
+            <p class="hint">Для уведомлений откройте Easy-MO в Safari и настройте тему ntfy в меню расширения.</p>
+        </section>
+
+        <section class="page platform-mac" id="page-updates" hidden>
+            <h2>Обновление</h2>
+            <div class="card">
+                <p class="row"><span>Текущая версия</span><strong id="current-version">—</strong></p>
+                <p id="update-status" class="muted">Канал обновлений пока не настроен.</p>
+                <button id="check-updates" type="button" disabled>Проверить обновления</button>
+            </div>
+            <label class="toggle-row">
+                <span>Автоматически проверять обновления</span>
+                <input id="auto-update" type="checkbox" disabled>
+            </label>
+            <p class="hint">Автоматическая загрузка и установка обновлений будут настраиваться отдельно.</p>
+        </section>
+
+        <section class="page" id="page-help" hidden>
+            <h2>Помощь</h2>
+            <details>
+                <summary>Как включить расширение?</summary>
+                <p>Включите CRM Notificator в настройках расширений Safari. На Маке кнопку перехода туда можно открыть на вкладке «Подключение».</p>
+            </details>
+            <details>
+                <summary>Как настроить уведомления на iPhone?</summary>
+                <p>Откройте настройки расширения в Safari, укажите личную тему ntfy и сохраните её. Затем отправьте пробное уведомление.</p>
+            </details>
+            <details>
+                <summary>Как проверить работу?</summary>
+                <p>Откройте Easy-MO в Safari. Когда в разделе «Без ответа» появится новое сообщение, приложение отправит уведомление.</p>
+            </details>
+            <details>
+                <summary>Что делать, если уведомление не пришло?</summary>
+                <ol>
+                    <li>Убедитесь, что расширение включено в Safari.</li>
+                    <li>Проверьте, что Safari открыт и вы вошли в Easy-MO.</li>
+                    <li>Проверьте разрешения уведомлений и тему ntfy.</li>
+                </ol>
+            </details>
+            <div class="card feedback-card">
+                <h3>Обратная связь</h3>
+                <p class="muted">Напишите разработчику о проблеме или предложении.</p>
+                <a class="button-link" href="mailto:?subject=CRM%20Notificator%20%E2%80%94%20обратная%20связь">Написать отзыв</a>
+            </div>
+        </section>
+    </main>
 </body>
 </html>
