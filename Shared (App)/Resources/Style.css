@@ -267,17 +267,19 @@ button:disabled { opacity: 0.45; }
 .button-link:hover { background: rgba(10, 132, 255, 0.17); }
 
 @media (max-width: 700px) {
-    .content-area { padding: 34px 28px 44px; }
+    .sidebar { width: 184px; min-width: 184px; padding-left: 10px; padding-right: 10px; }
+    .content-area { padding: 34px 22px 44px; }
 }
 
 @media (max-width: 520px) {
-    .window-layout { display: block; }
-    .sidebar { width: auto; min-width: 0; padding: 12px 13px 10px; border-right: 0; border-bottom: 1px solid var(--separator); }
-    .sidebar-brand { margin: 0 3px 11px; }
-    .sidebar-section-title, .sidebar-footer { display: none; }
-    .navigation { display: flex; gap: 4px; }
-    .nav-button { width: auto; flex: 1; justify-content: center; gap: 6px; padding: 6px; font-size: 11px; }
-    .nav-button svg { width: 15px; height: 15px; }
-    .content-area { padding: 28px 17px 34px; }
-    h1 { font-size: 24px; }
+    body.platform-ios .window-layout { display: block; }
+    body.platform-ios .sidebar { width: auto; min-width: 0; padding: 12px 13px 10px; border-right: 0; border-bottom: 1px solid var(--separator); }
+    body.platform-ios .sidebar-brand { margin: 0 3px 11px; }
+    body.platform-ios .sidebar-section-title,
+    body.platform-ios .sidebar-footer { display: none; }
+    body.platform-ios .navigation { display: flex; gap: 4px; }
+    body.platform-ios .nav-button { width: auto; flex: 1; justify-content: center; gap: 6px; padding: 6px; font-size: 11px; }
+    body.platform-ios .nav-button svg { width: 15px; height: 15px; }
+    body.platform-ios .content-area { padding: 28px 17px 34px; }
+    body.platform-ios h1 { font-size: 24px; }
 }
