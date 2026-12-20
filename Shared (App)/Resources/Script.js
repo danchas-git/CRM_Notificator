@@ -48,6 +48,11 @@ document.querySelectorAll('.nav-button').forEach((button) => {
         const pageName = button.dataset.page;
         document.querySelectorAll('.nav-button').forEach((item) => {
             item.classList.toggle('selected', item === button);
+            if (item === button) {
+                item.setAttribute('aria-current', 'page');
+            } else {
+                item.removeAttribute('aria-current');
+            }
         });
         document.querySelectorAll('.page').forEach((page) => {
             page.hidden = page.id !== `page-${pageName}`;
