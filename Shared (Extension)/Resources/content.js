@@ -1,127 +1,137 @@
- (() => {
-   function getLatestDialog() {
-     const row = document.querySelector(
-       ".table-dialogs tbody tr.dialog_school"
-     );
+(() => {
+  "use strict";
 
-     if (!row) return null;
+  function getLatestDialog() {
+    const row = document.querySelector(
+      ".table-dialogs tbody tr.dialog_school"
+    );
 
-     const detailsCell = [...row.children].find(
-       (cell) =>
-         cell.classList.contains("dialog-middle") &&
-         cell.querySelector("a.cursor")
-     );
+    if (!row) return null;
 
-     if (!detailsCell) return null;
+    const detailsCell = [...row.children].find(
+      (cell) =>
+        cell.classList.contains("dialog-middle") &&
+        cell.querySelector("a.cursor")
+    );
 
-     const sender = detailsCell
-       .querySelector("a.cursor")
-       ?.textContent.replace(/\s+/g, " ")
-       .trim();
+    if (!detailsCell) return null;
 
-     const preview = [...detailsCell.children].find(
-       (element) =>
-         element.tagName === "DIV" &&
-         !element.classList.contains("badge")
-     );
+    const sender = detailsCell
+      .querySelector("a.cursor")
+      ?.textContent.replace(/\s+/g, " ")
+      .trim();
 
-     const text = preview?.textContent.replace(/\s+/g, " ").trim();
+    const preview = [...detailsCell.children].find(
+      (element) =>
+        element.tagName === "DIV" &&
+        !element.classList.contains("badge")
+    );
 
-     if (!sender || !text) return null;
+    const text = preview?.textContent.replace(/\s+/g, " ").trim();
 
-     return { sender, text };
-   }
+    if (!sender || !text) return null;
+    return { sender, text };
+  }
 
-   function sendLatestDialog(attempt = 0) {
-     const dialog = getLatestDialog();
+  function sendLatestDialog(attempt = 0) {
+    const dialog = getLatestDialog();
 
-     if (dialog) {
-       browser.runtime.sendMessage({
-         type: "CRM_NEW_MESSAGE",
-         sender: dialog.sender,
-         text: dialog.text
-       }).catch(() => {});
-       return;
-     }
+    if (dialog) {
+      sendCRMNotification(dialog);
+      return;
+    }
 
-       if (attempt < 8) {
-         setTimeout(() => sendLatestDialog(attempt + 1), 250);
-         return;
-       }
-       
-     // Если CRM так и не показала строку, оставляем запасное общее уведомление.
-     browser.runtime.sendMessage({
-       type: "CRM_NEW_MESSAGE",
-       sender: "",
-       text: ""
-     }).catch(() => {});
-   }
+    if (attempt < 8) {
+      setTimeout(() => sendLatestDialog(attempt + 1), 250);
+      return;
+    }
 
-   function watchDialogsTab(tabList) {
-     function readCount() {
-       const link = [...tabList.querySelectorAll("a")]
-         .find((item) => item.textContent.includes("Без ответа"));
+    sendCRMNotification({ sender: "", text: "" });
+  }
 
-       const badge = link?.querySelector(".badge");
-       if (!badge) return null;
+  function sendCRMNotification(dialog) {
+    browser.runtime.sendMessage({
+      type: "CRM_NEW_MESSAGE",
+      sender: dialog.sender,
+      text: dialog.text
+    }).then((response) => {
+      if (!response?.ok) {
+        console.warn("CRM Notificator: уведомление не отправлено", response?.error ?? "нет ответа");
+      }
+    }).catch((error) => {
+      console.warn("CRM Notificator: ошибка связи с расширением", error);
+    });
+  }
 
-       const digits = badge.textContent.replace(/[^\d]/g, "");
-       if (!digits) return null;
+  function readCount() {
+    const tabList = document.querySelector(".nav-dialogs");
+    if (!tabList) return null;
 
-       return Number.parseInt(digits, 10);
-     }
+    const link = [...tabList.querySelectorAll("a")]
+      .find((item) => item.textContent.includes("Без ответа"));
 
-     let previousCount = readCount() ?? 0;
-     let missingTimer;
+    if (!link) return null;
 
-     const observer = new MutationObserver(() => {
-       const currentCount = readCount();
+    const badge = link.querySelector(".badge");
+    if (!badge) return 0;
 
-       if (currentCount === null) {
-         if (!missingTimer) {
-           missingTimer = setTimeout(() => {
-             previousCount = 0;
-             missingTimer = null;
-           }, 1500);
-         }
-         return;
-       }
+    const digits = badge.textContent.replace(/[^\d]/g, "");
+    if (!digits) return null;
 
-       clearTimeout(missingTimer);
-       missingTimer = null;
+    return Number.parseInt(digits, 10);
+  }
 
-       if (currentCount > previousCount) {
-         setTimeout(() => sendLatestDialog(), 300);
-       }
+  let previousCount = readCount();
+  let missingTimer = null;
+  let updateTimer = null;
 
-       previousCount = currentCount;
-     });
+  function handleUpdate() {
+    const currentCount = readCount();
 
-     observer.observe(tabList, {
-       subtree: true,
-       childList: true,
-       characterData: true
-     });
-   }
+    if (currentCount === null) {
+      if (!missingTimer) {
+        missingTimer = setTimeout(() => {
+          if (readCount() === null) previousCount = null;
+          missingTimer = null;
+        }, 1500);
+      }
+      return;
+    }
 
-   const existingTabList = document.querySelector(".nav-dialogs");
+    if (missingTimer) {
+      clearTimeout(missingTimer);
+      missingTimer = null;
+    }
 
-   if (existingTabList) {
-     watchDialogsTab(existingTabList);
-     return;
-   }
+    // When the CRM first renders or replaces its tabs, take a fresh baseline.
+    if (previousCount === null) {
+      previousCount = currentCount;
+      return;
+    }
 
-   const pageObserver = new MutationObserver(() => {
-     const tabList = document.querySelector(".nav-dialogs");
+    if (currentCount > previousCount) {
+      previousCount = currentCount;
+      setTimeout(() => sendLatestDialog(), 300);
+      return;
+    }
 
-     if (tabList) {
-       pageObserver.disconnect();
-       watchDialogsTab(tabList);
-     }
-   });
+    previousCount = currentCount;
+  }
 
-   pageObserver.observe(document.documentElement, {
-     subtree: true,
-     childList: true
-   });
- })();
+  function scheduleUpdate() {
+    if (updateTimer) clearTimeout(updateTimer);
+    updateTimer = setTimeout(() => {
+      updateTimer = null;
+      handleUpdate();
+    }, 150);
+  }
+
+  // Observe the document, not one CRM node: the CRM replaces parts of its UI
+  // during background refreshes, and a node-specific observer would go stale.
+  const observer = new MutationObserver(scheduleUpdate);
+  observer.observe(document, {
+    subtree: true,
+    childList: true,
+    characterData: true
+  });
+})();

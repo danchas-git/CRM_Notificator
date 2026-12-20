@@ -21,7 +21,8 @@
 
     "content_scripts": [{
         "js": [ "content.js" ],
-        "matches": [ "https://school.easy-mo.ru/*" ]
+        "matches": [ "https://school.easy-mo.ru/*" ],
+        "run_at": "document_start"
     }],
 
     "action": {
