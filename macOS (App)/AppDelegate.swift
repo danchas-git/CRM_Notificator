@@ -4,6 +4,7 @@
 //
 
 import Cocoa
+import Combine
 import SafariServices
 import SwiftUI
 import Sparkle
@@ -116,6 +117,7 @@ private struct MacSettingsView: View {
 
     @State private var selectedPage: SettingsPage? = .connection
     @State private var extensionEnabled: Bool?
+    @State private var extensionCheckFailed = false
     @State private var updateStatus = "Канал обновлений пока не настроен."
     @State private var checksEnabled: Bool
 
@@ -146,6 +148,13 @@ private struct MacSettingsView: View {
         }
         .navigationViewStyle(DoubleColumnNavigationViewStyle())
         .task { refreshExtensionState() }
+        .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in
+            guard selectedPage == .connection else { return }
+            refreshExtensionState()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refreshExtensionState()
+        }
     }
 
     private var sidebar: some View {
@@ -207,14 +216,14 @@ private struct MacSettingsView: View {
 
     private var connectionPage: some View {
         VStack(alignment: .leading, spacing: 20) {
-            pageHeading("Подключение", subtitle: "Проверка расширения Safari и уведомлений.")
+            pageHeading("Подключение", subtitle: "Настрой уведомления о новых сообщениях Easy-MO.")
 
             GroupBox {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 15) {
                     Label {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Расширение Safari").font(.headline)
-                            Text("Отслеживает новые сообщения в Easy-MO.")
+                            Text("Следит за вкладкой «Без ответа» в CRM.")
                                 .foregroundStyle(.secondary)
                         }
                     } icon: {
@@ -229,23 +238,61 @@ private struct MacSettingsView: View {
                             .fill(extensionEnabled == true ? Color.green : extensionEnabled == false ? Color.orange : Color.gray)
                             .frame(width: 8, height: 8)
                         Text(extensionStatus)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
+                            .font(.callout.weight(.medium))
                     }
 
-                    Button("Открыть настройки Safari…", action: onOpenSafariSettings)
-                        .buttonStyle(.borderedProminent)
+                    Text(extensionStatusExplanation)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    HStack(spacing: 10) {
+                        Button("Открыть настройки расширений Safari…", action: onOpenSafariSettings)
+                            .buttonStyle(.borderedProminent)
+                        Button {
+                            refreshExtensionState()
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        .buttonStyle(.bordered)
+                        .help("Обновить состояние расширения")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(4)
             }
 
-            GroupBox("Уведомления на iPhone") {
-                Text("Открой настройки расширения в Safari, укажи личную тему ntfy и отправь пробное уведомление.")
+            GroupBox("Как включить уведомления на iPhone") {
+                VStack(alignment: .leading, spacing: 14) {
+                    instructionRow("1", title: "Включи расширение", detail: "В настройках Safari включи CRM Notificator.")
+                    Divider()
+                    instructionRow("2", title: "Подключи личную тему", detail: "Открой значок расширения в Safari и сохрани тему ntfy.")
+                    Divider()
+                    instructionRow("3", title: "Проверь доставку", detail: "В том же окне расширения нажми «Отправить пробное уведомление».")
+                }
+                .padding(.vertical, 4)
+            }
+
+            Text("Статус выше показывает только то, включено ли расширение в Safari. Доставку на iPhone проверяет пробное уведомление.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func instructionRow(_ number: String, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 11) {
+            Text(number)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 21, height: 21)
+                .background(Color.gray.opacity(0.13), in: Circle())
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.callout.weight(.medium))
+                Text(detail)
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 4)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -338,7 +385,17 @@ private struct MacSettingsView: View {
         switch extensionEnabled {
         case .some(true): "Расширение включено"
         case .some(false): "Расширение выключено"
-        case .none: "Проверяем состояние расширения Safari…"
+        case .none: extensionCheckFailed ? "Не удалось проверить состояние" : "Проверяем состояние…"
+        }
+    }
+
+    private var extensionStatusExplanation: String {
+        switch extensionEnabled {
+        case .some(true): "Safari разрешено запускать расширение. Чтобы проверить пуш на iPhone, отправь пробное уведомление из окна расширения."
+        case .some(false): "Включи расширение в Safari. После изменения состояние здесь обновится автоматически."
+        case .none: extensionCheckFailed
+            ? "Открой Safari и попробуй обновить состояние ещё раз."
+            : "Проверяем, разрешено ли Safari запускать расширение."
         }
     }
 
@@ -372,7 +429,12 @@ private struct MacSettingsView: View {
             withIdentifier: "dancha-s-apps.CRM-Notificator.Extension"
         ) { state, error in
             DispatchQueue.main.async {
-                guard error == nil, let state else { return }
+                guard error == nil, let state else {
+                    extensionCheckFailed = true
+                    extensionEnabled = nil
+                    return
+                }
+                extensionCheckFailed = false
                 extensionEnabled = state.isEnabled
             }
         }
