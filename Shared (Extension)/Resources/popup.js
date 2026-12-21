@@ -48,7 +48,7 @@ testButton.addEventListener("click", async () => {
 
   try {
     const result = await browser.runtime.sendMessage({ type: "TEST_NOTIFY" });
-    showStatus(result?.ok ? "Пуш отправлен" : result?.error ?? "Ошибка отправки");
+    showStatus(result?.ok ? "Тестовое уведомление отправлено" : result?.error ?? "Ошибка отправки");
   } catch {
     showStatus("Не удалось связаться с компонентом macOS");
   } finally {

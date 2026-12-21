@@ -79,10 +79,7 @@ class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMess
 
         switch action {
         case "open-preferences":
-            SFSafariApplication.showPreferencesForExtension(withIdentifier: extensionBundleIdentifier) { error in
-                guard error == nil else { return }
-                DispatchQueue.main.async { NSApp.terminate(self) }
-            }
+            SFSafariApplication.showPreferencesForExtension(withIdentifier: extensionBundleIdentifier) { _ in }
         case "get-updater-state":
             sendUpdaterState(to: webView)
         case "check-updates":
