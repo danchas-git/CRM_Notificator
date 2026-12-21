@@ -737,6 +737,7 @@
 				INFOPLIST_KEY_CRMSharedKeychainAccessGroup = "$(AppIdentifierPrefix)dancha-s-apps.CRM-Notificator.shared";
 				INFOPLIST_KEY_CRMLegacyExtensionKeychainAccessGroup = "$(AppIdentifierPrefix)dancha-s-apps.CRM-Notificator.Extension";
 				INFOPLIST_KEY_SUFeedURL = "https://raw.githubusercontent.com/danchas-git/CRM_Notificator/main/appcast.xml";
+				INFOPLIST_KEY_SUPublicEDKey = "lV9WI+occyl4s6AiQVMggsZ6xSOdDaa/zQU99phei3c=";
 				INFOPLIST_KEY_NSMainStoryboardFile = Main;
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -782,6 +783,7 @@
 				INFOPLIST_KEY_CRMSharedKeychainAccessGroup = "$(AppIdentifierPrefix)dancha-s-apps.CRM-Notificator.shared";
 				INFOPLIST_KEY_CRMLegacyExtensionKeychainAccessGroup = "$(AppIdentifierPrefix)dancha-s-apps.CRM-Notificator.Extension";
 				INFOPLIST_KEY_SUFeedURL = "https://raw.githubusercontent.com/danchas-git/CRM_Notificator/main/appcast.xml";
+				INFOPLIST_KEY_SUPublicEDKey = "lV9WI+occyl4s6AiQVMggsZ6xSOdDaa/zQU99phei3c=";
 				INFOPLIST_KEY_NSMainStoryboardFile = Main;
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
