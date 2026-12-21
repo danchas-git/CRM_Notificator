@@ -18,6 +18,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         window.title = "CRM Notificator"
         window.styleMask.insert(.resizable)
+        window.styleMask.insert(.miniaturizable)
         window.minSize = NSSize(width: 760, height: 500)
 
         if let info = Bundle.main.infoDictionary,
@@ -114,7 +115,6 @@ private struct MacSettingsView: View {
     let onOpenSafariSettings: () -> Void
 
     @State private var selectedPage: SettingsPage? = .connection
-    @State private var searchText = ""
     @State private var extensionEnabled: Bool?
     @State private var updateStatus = "Канал обновлений пока не настроен."
     @State private var checksEnabled: Bool
@@ -136,11 +136,6 @@ private struct MacSettingsView: View {
         _checksEnabled = State(initialValue: automaticChecks)
     }
 
-    private var visiblePages: [SettingsPage] {
-        guard !searchText.isEmpty else { return SettingsPage.allCases }
-        return SettingsPage.allCases.filter { $0.title.localizedCaseInsensitiveContains(searchText) }
-    }
-
     var body: some View {
         NavigationView {
             sidebar
@@ -155,39 +150,8 @@ private struct MacSettingsView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Image(nsImage: NSImage(named: NSImage.applicationIconName) ?? NSImage())
-                    .resizable()
-                    .frame(width: 32, height: 32)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                Text("CRM Notificator")
-                    .font(.headline)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, 8)
-            .padding(.bottom, 20)
-
-            HStack(spacing: 7) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                TextField("Поиск", text: $searchText)
-                    .textFieldStyle(.plain)
-            }
-            .font(.callout)
-            .padding(.horizontal, 8)
-            .frame(height: 29)
-            .background(Color.secondary.opacity(0.11))
-            .clipShape(RoundedRectangle(cornerRadius: 7))
-            .padding(.bottom, 22)
-
-            Text("CRM NOTIFICATOR")
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 9)
-                .padding(.bottom, 7)
-
             VStack(spacing: 3) {
-                ForEach(visiblePages) { page in
+                ForEach(SettingsPage.allCases) { page in
                     Button {
                         selectedPage = page
                     } label: {
@@ -215,18 +179,9 @@ private struct MacSettingsView: View {
             }
 
             Spacer(minLength: 10)
-
-            HStack(spacing: 7) {
-                Circle().fill(Color.green).frame(width: 7, height: 7)
-                Text("Уведомления Easy-MO")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 9)
-            .padding(.bottom, 3)
         }
         .padding(.horizontal, 11)
-        .padding(.top, 18)
+        .padding(.top, 22)
         .padding(.bottom, 12)
         .frame(minWidth: 205, idealWidth: 238, maxWidth: 270, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(nsColor: .controlBackgroundColor))
