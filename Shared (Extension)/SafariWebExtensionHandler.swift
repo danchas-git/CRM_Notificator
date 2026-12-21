@@ -1,4 +1,5 @@
 import UserNotifications
+import CryptoKit
 import Foundation
 import SafariServices
 import Security
@@ -48,6 +49,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
                 to: context,
                 sender: message["sender"] as? String,
                 text: message["text"] as? String,
+                time: message["time"] as? String,
                 isTest: false
             )
 
@@ -145,6 +147,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         to context: NSExtensionContext,
         sender: String?,
         text: String?,
+        time: String? = nil,
         isTest: Bool
     ) {
         guard let topic = loadTopic() else {
@@ -164,6 +167,13 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let cleanText = text?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        if !isTest,
+           shouldSuppressDuplicate(sender: cleanSender, text: cleanText, time: time) {
+            reply(to: context, with: ["ok": true, "duplicate": true, "error": ""])
+            return
+        }
+
         if loadBoolean("notifyOnMac") {
             showMacNotification(
                 sender: cleanSender,
@@ -224,6 +234,82 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
 
             session.finishTasksAndInvalidate()
         }.resume()
+    }
+
+    /// Dedupe across Safari tabs and separate content-script instances.
+    /// Keychain add is atomic across extension processes; the same CRM event
+    /// is ignored for five seconds, keyed by sender, CRM time, and preview.
+    private func shouldSuppressDuplicate(sender: String, text: String, time: String?) -> Bool {
+        guard !sender.isEmpty, !text.isEmpty else { return false }
+
+        let fingerprint = [sender, time ?? "", text].joined(separator: "\u{1f}")
+        let digest = SHA256.hash(data: Data(fingerprint.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+        let service = "CRM_Notificator.dedupe"
+        let query = keychainQuery(service: service, account: digest, group: sharedKeychainGroup)
+
+        var existing: CFTypeRef?
+        let lookup = SecItemCopyMatching(query.merging([
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]) { _, new in new } as CFDictionary, &existing)
+
+        if lookup == errSecSuccess,
+           let attributes = existing as? [String: Any],
+           let created = attributes[kSecAttrCreationDate as String] as? Date,
+           Date().timeIntervalSince(created) <= 5 {
+            return true
+        }
+
+        if lookup == errSecSuccess {
+            SecItemDelete(query as CFDictionary)
+        } else if lookup != errSecItemNotFound {
+            // If Keychain is temporarily unavailable, continue delivery.
+            return false
+        }
+
+        var item = query
+        item[kSecValueData as String] = Data("1".utf8)
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let addStatus = SecItemAdd(item as CFDictionary, nil)
+        if addStatus == errSecSuccess {
+            pruneOldDuplicateMarkers()
+        }
+        if addStatus == errSecDuplicateItem {
+            return true
+        }
+        return false
+    }
+
+    private func pruneOldDuplicateMarkers() {
+        let service = "CRM_Notificator.dedupe"
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitAll
+        ]
+        if let sharedKeychainGroup {
+            query[kSecAttrAccessGroup as String] = sharedKeychainGroup
+        }
+
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let items = result as? [[String: Any]] else { return }
+
+        let cutoff = Date().addingTimeInterval(-60)
+        for item in items {
+            guard let created = item[kSecAttrCreationDate as String] as? Date,
+                  created < cutoff,
+                  let account = item[kSecAttrAccount as String] as? String else { continue }
+            let expiredQuery = keychainQuery(
+                service: service,
+                account: account,
+                group: sharedKeychainGroup
+            )
+            SecItemDelete(expiredQuery as CFDictionary)
+        }
     }
 
     private func showMacNotification(sender: String, text: String, soundEnabled: Bool) {

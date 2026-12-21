@@ -61,7 +61,7 @@
     // The CRM can emit several DOM mutations for one message while updating
     // its counters and replacing the list. Ignore an identical event briefly.
     for (const [key, sentAt] of recentNotifications) {
-      if (now - sentAt > 30_000) recentNotifications.delete(key);
+      if (now - sentAt > 5_000) recentNotifications.delete(key);
     }
     if (recentNotifications.has(signature)) return;
     recentNotifications.set(signature, now);
@@ -69,7 +69,8 @@
     browser.runtime.sendMessage({
       type: "CRM_NEW_MESSAGE",
       sender: dialog.sender,
-      text: dialog.text
+      text: dialog.text,
+      time: dialog.time
     }).then((response) => {
       if (!response?.ok) {
         console.warn("CRM Notificator: уведомление не отправлено", response?.error ?? "нет ответа");

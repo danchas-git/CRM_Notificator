@@ -384,13 +384,20 @@ private struct MacSettingsView: View {
 
             GroupBox("Настройка по шагам") {
                 VStack(alignment: .leading, spacing: 14) {
-                    instructionRow("1", title: "Проверь сервер в notif", detail: "На iPhone в приложении notif открой Settings → Servers. Для этого проекта нужен сервер https://ntf-ai.app.")
+                    Link(destination: URL(string: "https://apps.apple.com/us/app/notif-ntfy-client/id6787782178")!) {
+                        Label("Скачать notif — NTFY Client из App Store", systemImage: "arrow.down.app")
+                    }
+                    .padding(.bottom, 2)
                     Divider()
-                    instructionRow("2", title: "Открой тему в notif", detail: "В Topics создай или открой тему и подпишись на неё. Скопируй только имя темы: 8–200 латинских букв, цифр, _ или -. Без https://, слэшей, custom header и token.")
+                    instructionRow("1", title: "Создай личную тему", detail: "В notif открой Topics → +. В строке Topic name нажми Random. Сохрани имя темы или скопируй его в буфер — оно понадобится на Mac.")
                     Divider()
-                    instructionRow("3", title: "Сохрани тему здесь", detail: "Вставь имя темы в поле выше и нажми «Сохранить тему». Тема запишется в Связку ключей macOS.")
+                    instructionRow("2", title: "Добавь сервер проекта", detail: "В поле Server нажми Add server и укажи адрес https://ntf-ai.app. Сохрани сервер. Для этого приложения нужен именно ntf-ai.app; ntfy.sh — другой сервер.")
                     Divider()
-                    instructionRow("4", title: "Отправь тест", detail: "Нажми «Отправить тестовое уведомление». Если всё настроено, пуш появится на iPhone в notif.")
+                    instructionRow("3", title: "Подпишись на тему", detail: "В форме новой темы выбери сервер ntf-ai.app и нажми Subscribe. Проверь, что тема появилась в списке Topics.")
+                    Divider()
+                    instructionRow("4", title: "Подключи ту же тему на Mac", detail: "Вернись сюда, вставь сохранённое имя темы в поле «Тема ntfy» и нажми «Сохранить тему». Вставляй только имя, без адреса сервера, слэшей, заголовков и токена.")
+                    Divider()
+                    instructionRow("5", title: "Проверь доставку", detail: "Нажми «Отправить тестовое уведомление». Пуш должен прийти на iPhone. После этого новые сообщения Easy-MO будут приходить в эту тему.")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(4)
