@@ -41,13 +41,14 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             ])
 
         case "test":
-            sendNotification(to: context, sender: nil, text: nil)
+            sendNotification(to: context, sender: nil, text: nil, isTest: true)
 
         case "notify":
             sendNotification(
                 to: context,
                 sender: message["sender"] as? String,
-                text: message["text"] as? String
+                text: message["text"] as? String,
+                isTest: false
             )
 
         default:
@@ -55,16 +56,32 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         }
     }
 
-    private func keychainQuery() -> [String: Any] {
-        [
+    private var sharedKeychainGroup: String? {
+        Bundle.main.infoDictionary?["CRMSharedKeychainAccessGroup"] as? String
+    }
+
+    private var legacyKeychainGroup: String? {
+        Bundle.main.infoDictionary?["CRMLegacyExtensionKeychainAccessGroup"] as? String
+    }
+
+    private func keychainQuery(
+        service: String = "CRM_Notificator.ntfy",
+        account: String,
+        group: String?
+    ) -> [String: Any] {
+        var query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keychainAccount
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
         ]
+        if let group {
+            query[kSecAttrAccessGroup as String] = group
+        }
+        return query
     }
 
     private func saveTopic(_ topic: String) -> Bool {
-        let query = keychainQuery()
+        let query = keychainQuery(account: keychainAccount, group: sharedKeychainGroup)
         let data = Data(topic.utf8)
         let status = SecItemCopyMatching(query as CFDictionary, nil)
 
@@ -83,7 +100,24 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
     }
 
     private func loadTopic() -> String? {
-        var query = keychainQuery()
+        if let sharedKeychainGroup,
+           let topic = readString(service: keychainService, account: keychainAccount, group: sharedKeychainGroup) {
+            return topic
+        }
+
+        guard let legacyKeychainGroup,
+              let topic = readString(service: keychainService, account: keychainAccount, group: legacyKeychainGroup) else {
+            return sharedKeychainGroup == nil
+                ? readString(service: keychainService, account: keychainAccount, group: nil)
+                : nil
+        }
+
+        _ = saveTopic(topic)
+        return topic
+    }
+
+    private func readString(service: String, account: String, group: String?) -> String? {
+        var query = keychainQuery(service: service, account: account, group: group)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
@@ -98,10 +132,20 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         return String(data: data, encoding: .utf8)
     }
 
+    private func loadBoolean(_ account: String, defaultValue: Bool = true) -> Bool {
+        guard let value = readString(
+            service: "CRM_Notificator.settings",
+            account: account,
+            group: sharedKeychainGroup
+        ) else { return defaultValue }
+        return value == "1"
+    }
+
     private func sendNotification(
         to context: NSExtensionContext,
         sender: String?,
-        text: String?
+        text: String?,
+        isTest: Bool
     ) {
         guard let topic = loadTopic() else {
             reply(to: context, with: [
@@ -120,7 +164,18 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let cleanText = text?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        showMacNotification(sender: cleanSender, text: cleanText)
+        if loadBoolean("notifyOnMac") {
+            showMacNotification(
+                sender: cleanSender,
+                text: cleanText,
+                soundEnabled: loadBoolean("notifySoundOnMac")
+            )
+        }
+
+        if !isTest && !loadBoolean("notifyOnIphone") {
+            reply(to: context, with: ["ok": true, "error": ""])
+            return
+        }
 
         var messageParts: [String] = []
 
@@ -171,7 +226,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         }.resume()
     }
 
-    private func showMacNotification(sender: String, text: String) {
+    private func showMacNotification(sender: String, text: String, soundEnabled: Bool) {
         let center = UNUserNotificationCenter.current()
 
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
@@ -180,7 +235,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             let content = UNMutableNotificationContent()
             content.title = sender.isEmpty ? "Easy-MO" : "Easy-MO — \(sender)"
             content.body = text.isEmpty ? "Появилось новое сообщение" : text
-            content.sound = .default
+            content.sound = soundEnabled ? .default : nil
 
             let trigger = UNTimeIntervalNotificationTrigger(
                 timeInterval: 1,

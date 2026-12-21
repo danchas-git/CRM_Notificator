@@ -6,6 +6,7 @@
 import Cocoa
 import Combine
 import SafariServices
+import Security
 import SwiftUI
 import Sparkle
 
@@ -116,6 +117,15 @@ private struct MacSettingsView: View {
     @State private var selectedPage: SettingsPage? = .connection
     @State private var extensionEnabled: Bool?
     @State private var extensionCheckFailed = false
+    @State private var topicInput = ""
+    @State private var topicConfigured = false
+    @State private var topicStatus = ""
+    @State private var testStatus = ""
+    @State private var testSending = false
+    @State private var settingsStatus = ""
+    @State private var phonePushEnabled = true
+    @State private var macAlertsEnabled = true
+    @State private var macSoundEnabled = true
     @State private var updateStatus = "Канал обновлений пока не настроен."
     @State private var checksEnabled: Bool
 
@@ -145,7 +155,10 @@ private struct MacSettingsView: View {
                 .background(Color(nsColor: .windowBackgroundColor))
         }
         .navigationViewStyle(DoubleColumnNavigationViewStyle())
-        .task { refreshExtensionState() }
+        .task {
+            refreshExtensionState()
+            refreshNotificationSettings()
+        }
         .onReceive(Timer.publish(every: 5, on: .main, in: .common).autoconnect()) { _ in
             guard selectedPage == .connection else { return }
             refreshExtensionState()
@@ -274,18 +287,32 @@ private struct MacSettingsView: View {
 
             GroupBox("Подключение ntfy") {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Тема ntfy связывает расширение Safari с приложением notif на iPhone. Введи одну и ту же тему в обоих местах.")
+                    Text("Введи тему, на которую подписано приложение notif на iPhone. Тема хранится в Связке ключей macOS и не показывается после сохранения.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Button("Открыть настройки расширения Safari…", action: onOpenSafariSettings)
+                    SecureField("Тема ntfy", text: $topicInput)
+                        .textFieldStyle(.roundedBorder)
+                        .onChange(of: topicInput) { _ in topicStatus = "" }
+
+                    HStack(spacing: 12) {
+                        Button("Сохранить тему") {
+                            saveTopic()
+                        }
                         .buttonStyle(.borderedProminent)
+                        .disabled(topicInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
-                    Text("После открытия настроек Safari включи расширение. Затем нажми его значок на панели Safari, введи тему ntfy и сохрани её.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        Text(topicConfigured ? "Тема сохранена" : "Сначала добавь тему")
+                            .font(.callout)
+                            .foregroundStyle(topicConfigured ? Color.green : Color.gray)
+                    }
+
+                    if !topicStatus.isEmpty {
+                        Text(topicStatus)
+                            .font(.callout)
+                            .foregroundStyle(topicStatus.hasPrefix("Ошибка") ? Color.red : Color.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(4)
@@ -293,28 +320,59 @@ private struct MacSettingsView: View {
 
             GroupBox("Тестовое уведомление") {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Открой значок CRM Notificator на панели Safari и нажми «Тестовое уведомление». Пуш должен появиться в приложении notif на iPhone.")
+                    Text("Отправит настоящий тестовый пуш через ntfy на тему, сохранённую выше.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    instructionRow("1", title: "В Safari", detail: "Открой меню расширения CRM Notificator.")
-                    instructionRow("2", title: "В расширении", detail: "Нажми «Тестовое уведомление».")
-                    instructionRow("3", title: "На iPhone", detail: "Проверь, что notif подписан на эту же тему ntfy и показывает пуш.")
+                    Button(testSending ? "Отправляю…" : "Отправить тестовое уведомление") {
+                        sendTestNotification()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(testSending || !topicConfigured)
+
+                    if !testStatus.isEmpty {
+                        Text(testStatus)
+                            .font(.callout)
+                            .foregroundStyle(testStatus.hasPrefix("Ошибка") ? Color.red : Color.gray)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(4)
             }
 
-            GroupBox("Уведомления на этом Mac") {
+            GroupBox("Настройки уведомлений") {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Системные уведомления Easy-MO на Mac показывает Safari. Здесь можно настроить баннеры, звук и отображение уведомлений Safari.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Toggle("Отправлять уведомления на iPhone", isOn: $phonePushEnabled)
+                        .onChange(of: phonePushEnabled) { value in
+                            savePreference("notifyOnIphone", value: value)
+                        }
 
-                    Button("Настроить уведомления Safari в macOS…") {
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.apple.Safari") {
+                    Divider()
+
+                    Toggle("Показывать уведомления на этом Mac", isOn: $macAlertsEnabled)
+                        .onChange(of: macAlertsEnabled) { value in
+                            savePreference("notifyOnMac", value: value)
+                        }
+
+                    Toggle("Воспроизводить звук", isOn: $macSoundEnabled)
+                        .disabled(!macAlertsEnabled)
+                        .onChange(of: macSoundEnabled) { value in
+                            savePreference("notifySoundOnMac", value: value)
+                        }
+
+                    if !settingsStatus.isEmpty {
+                        Text(settingsStatus)
+                            .font(.callout)
+                            .foregroundStyle(.red)
+                    }
+
+                    Text("Если переключатель включён, но баннеры не появляются, проверь системное разрешение macOS.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+
+                    Button("Открыть настройки уведомлений macOS…") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
                             NSWorkspace.shared.open(url)
                         }
                     }
@@ -324,11 +382,92 @@ private struct MacSettingsView: View {
                 .padding(4)
             }
 
-            Text("Новое сообщение из Easy-MO будет отправлено на эту тему автоматически, пока Safari открыт на CRM и расширение включено.")
+            GroupBox("Настройка по шагам") {
+                VStack(alignment: .leading, spacing: 14) {
+                    instructionRow("1", title: "Проверь сервер в notif", detail: "На iPhone в приложении notif открой Settings → Servers. Для этого проекта нужен сервер https://ntf-ai.app.")
+                    Divider()
+                    instructionRow("2", title: "Открой тему в notif", detail: "В Topics создай или открой тему и подпишись на неё. Скопируй только имя темы: 8–200 латинских букв, цифр, _ или -. Без https://, слэшей, custom header и token.")
+                    Divider()
+                    instructionRow("3", title: "Сохрани тему здесь", detail: "Вставь имя темы в поле выше и нажми «Сохранить тему». Тема запишется в Связку ключей macOS.")
+                    Divider()
+                    instructionRow("4", title: "Отправь тест", detail: "Нажми «Отправить тестовое уведомление». Если всё настроено, пуш появится на iPhone в notif.")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(4)
+            }
+
+            Text("Автоматические уведомления работают, когда Safari открыт на Easy-MO и расширение включено.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func refreshNotificationSettings() {
+        topicConfigured = KeychainNotificationStore.loadTopic() != nil
+        phonePushEnabled = KeychainNotificationStore.loadBoolean("notifyOnIphone", defaultValue: true)
+        macAlertsEnabled = KeychainNotificationStore.loadBoolean("notifyOnMac", defaultValue: true)
+        macSoundEnabled = KeychainNotificationStore.loadBoolean("notifySoundOnMac", defaultValue: true)
+    }
+
+    private func saveTopic() {
+        let topic = topicInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard topic.range(of: "^[A-Za-z0-9_-]{8,200}$", options: .regularExpression) != nil else {
+            topicStatus = "Ошибка: используй 8–200 латинских букв, цифр, _ или -."
+            return
+        }
+
+        guard KeychainNotificationStore.save(topic: topic) else {
+            topicStatus = "Ошибка: не удалось сохранить тему в Связку ключей macOS."
+            return
+        }
+
+        topicInput = ""
+        topicConfigured = true
+        topicStatus = "Тема сохранена в Связку ключей macOS."
+        testStatus = ""
+    }
+
+    private func sendTestNotification() {
+        guard let topic = KeychainNotificationStore.loadTopic() else {
+            topicConfigured = false
+            testStatus = "Ошибка: сначала сохрани тему ntfy."
+            return
+        }
+
+        guard let url = URL(string: "https://ntf-ai.app/\(topic)") else {
+            testStatus = "Ошибка: тема ntfy некорректна."
+            return
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = "Тестовое уведомление из CRM Notificator".data(using: .utf8)
+        request.timeoutInterval = 15
+        request.setValue("text/plain; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.setValue("CRM Notificator", forHTTPHeaderField: "Title")
+        request.setValue("3", forHTTPHeaderField: "Priority")
+
+        testSending = true
+        testStatus = "Отправляю тестовое уведомление…"
+        URLSession.shared.dataTask(with: request) { _, response, error in
+            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let succeeded = error == nil && (200..<300).contains(code)
+            DispatchQueue.main.async {
+                testSending = false
+                testStatus = succeeded
+                    ? "Тестовое уведомление отправлено. Проверь notif на iPhone."
+                    : "Ошибка: не получилось отправить пуш. Проверь адрес сервера и тему ntfy."
+            }
+        }.resume()
+    }
+
+    private func savePreference(_ account: String, value: Bool) {
+        guard KeychainNotificationStore.saveBoolean(account, value: value) else {
+            settingsStatus = "Не удалось сохранить настройку в Связку ключей macOS."
+            return
+        }
+        settingsStatus = ""
     }
 
     private func instructionRow(_ number: String, title: String, detail: String) -> some View {
@@ -405,11 +544,11 @@ private struct MacSettingsView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     faq("Как включить расширение?", answer: "Включи CRM Notificator в настройках расширений Safari. На Mac можно перейти туда кнопкой на вкладке «Подключение».")
                     Divider()
-                    faq("Как настроить уведомления на iPhone?", answer: "Открой раздел «Уведомления» и следуй шагам подключения ntfy и тестирования.")
+                    faq("Как настроить уведомления на iPhone?", answer: "Открой раздел «Уведомления». Там введи тему из notif, сохрани её и нажми «Отправить тестовое уведомление».")
                     Divider()
                     faq("Когда приходит уведомление?", answer: "Когда в Easy-MO появляется новое сообщение во вкладке «Без ответа». Safari должен быть открыт и авторизован в CRM.")
                     Divider()
-                    faq("Что проверить, если уведомление не пришло?", answer: "Проверь, что расширение включено, Safari открыт на Easy-MO, а в приложении notif указана та же тема ntfy. Затем отправь тестовое уведомление из расширения Safari.")
+                    faq("Что проверить, если уведомление не пришло?", answer: "Проверь, что расширение включено, Safari открыт на Easy-MO, а тема из notif сохранена в разделе «Уведомления». Затем нажми там «Отправить тестовое уведомление».")
                 }
                 .padding(.horizontal, 4)
             }
@@ -442,7 +581,7 @@ private struct MacSettingsView: View {
 
     private var extensionStatusExplanation: String {
         switch extensionEnabled {
-        case .some(true): "Safari разрешено запускать расширение. Чтобы проверить пуш на iPhone, отправь тестовое уведомление из окна расширения."
+        case .some(true): "Safari разрешено запускать расширение. Настрой ntfy и тестовый пуш в разделе «Уведомления»."
         case .some(false): "Включи расширение в Safari. После изменения состояние здесь обновится автоматически."
         case .none: extensionCheckFailed
             ? "Открой Safari и попробуй обновить состояние ещё раз."
@@ -489,5 +628,88 @@ private struct MacSettingsView: View {
                 extensionEnabled = state.isEnabled
             }
         }
+    }
+}
+
+private enum KeychainNotificationStore {
+    private static let topicService = "CRM_Notificator.ntfy"
+    private static let topicAccount = "topic"
+    private static let settingsService = "CRM_Notificator.settings"
+
+    private static var sharedGroup: String? {
+        Bundle.main.infoDictionary?["CRMSharedKeychainAccessGroup"] as? String
+    }
+
+    private static var legacyExtensionGroup: String? {
+        Bundle.main.infoDictionary?["CRMLegacyExtensionKeychainAccessGroup"] as? String
+    }
+
+    static func loadTopic() -> String? {
+        if let sharedGroup, let topic = readString(service: topicService, account: topicAccount, group: sharedGroup) {
+            return topic
+        }
+
+        guard let legacyExtensionGroup,
+              let topic = readString(service: topicService, account: topicAccount, group: legacyExtensionGroup) else {
+            return nil
+        }
+
+        _ = save(topic: topic)
+        return topic
+    }
+
+    static func save(topic: String) -> Bool {
+        saveString(topic, service: topicService, account: topicAccount, group: sharedGroup)
+    }
+
+    static func loadBoolean(_ account: String, defaultValue: Bool) -> Bool {
+        guard let value = readString(service: settingsService, account: account, group: sharedGroup) else {
+            return defaultValue
+        }
+        return value == "1"
+    }
+
+    static func saveBoolean(_ account: String, value: Bool) -> Bool {
+        saveString(value ? "1" : "0", service: settingsService, account: account, group: sharedGroup)
+    }
+
+    private static func query(service: String, account: String, group: String?) -> [String: Any] {
+        var result: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        if let group {
+            result[kSecAttrAccessGroup as String] = group
+        }
+        return result
+    }
+
+    private static func readString(service: String, account: String, group: String?) -> String? {
+        var item = query(service: service, account: account, group: group)
+        item[kSecReturnData as String] = true
+        item[kSecMatchLimit as String] = kSecMatchLimitOne
+
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(item as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private static func saveString(_ value: String, service: String, account: String, group: String?) -> Bool {
+        let itemQuery = query(service: service, account: account, group: group)
+        let data = Data(value.utf8)
+        let status = SecItemCopyMatching(itemQuery as CFDictionary, nil)
+
+        if status == errSecSuccess {
+            let changes = [kSecValueData as String: data] as CFDictionary
+            return SecItemUpdate(itemQuery as CFDictionary, changes) == errSecSuccess
+        }
+        guard status == errSecItemNotFound else { return false }
+
+        var item = itemQuery
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 }
