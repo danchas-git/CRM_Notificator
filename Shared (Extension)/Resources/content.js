@@ -28,9 +28,12 @@
     );
 
     const text = preview?.textContent.replace(/\s+/g, " ").trim();
+    const time = [...detailsCell.querySelectorAll("sup")]
+      .map((element) => element.textContent.trim())
+      .find((value) => /^\d{2}:\d{2}:\d{2}$/.test(value)) ?? "";
 
     if (!sender || !text) return null;
-    return { sender, text };
+    return { sender, text, time };
   }
 
   function sendLatestDialog(attempt = 0) {
@@ -50,6 +53,19 @@
   }
 
   function sendCRMNotification(dialog) {
+    const signature = [dialog.sender, dialog.time, dialog.text]
+      .map((part) => part.replace(/\s+/g, " ").trim())
+      .join("\u001f");
+    const now = Date.now();
+
+    // The CRM can emit several DOM mutations for one message while updating
+    // its counters and replacing the list. Ignore an identical event briefly.
+    for (const [key, sentAt] of recentNotifications) {
+      if (now - sentAt > 30_000) recentNotifications.delete(key);
+    }
+    if (recentNotifications.has(signature)) return;
+    recentNotifications.set(signature, now);
+
     browser.runtime.sendMessage({
       type: "CRM_NEW_MESSAGE",
       sender: dialog.sender,
@@ -62,6 +78,8 @@
       console.warn("CRM Notificator: ошибка связи с расширением", error);
     });
   }
+
+  const recentNotifications = new Map();
 
   function readCount() {
     const tabList = document.querySelector(".nav-dialogs");
@@ -84,6 +102,7 @@
   let previousCount = readCount();
   let missingTimer = null;
   let updateTimer = null;
+  let notificationTimer = null;
 
   function handleUpdate() {
     const currentCount = readCount();
@@ -111,7 +130,12 @@
 
     if (currentCount > previousCount) {
       previousCount = currentCount;
-      setTimeout(() => sendLatestDialog(), 300);
+      // Collapse bursts of count changes into one read after the CRM settles.
+      if (notificationTimer) clearTimeout(notificationTimer);
+      notificationTimer = setTimeout(() => {
+        notificationTimer = null;
+        sendLatestDialog();
+      }, 500);
       return;
     }
 
