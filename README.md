@@ -21,11 +21,12 @@ token, signing key, or provisioning profile in the source repository.
 
 The macOS app uses Sparkle. Its public update feed is `appcast.xml` in this
 repository; downloadable app archives are published as GitHub Release assets.
-The feed URL is configured in the macOS app target. An EdDSA public key still
-needs to be added to the app before Sparkle can be enabled. Keep the matching
-private key in the developer Mac's login Keychain; never commit or upload it.
+The feed URL and EdDSA public key are configured in the macOS app target. Keep
+the matching private key in the developer Mac's login Keychain; never commit
+or upload it.
 
-For every release, increment `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`,
+For every release, increment `CURRENT_PROJECT_VERSION` (and `MARKETING_VERSION`
+when the user-facing version changes),
 archive the macOS app, create a ZIP containing only the `.app`, sign the ZIP
 with Sparkle's `generate_appcast` tool, publish the ZIP as a GitHub Release
 asset, and publish the generated `appcast.xml` to the `main` branch. Sparkle

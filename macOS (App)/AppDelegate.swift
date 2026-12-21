@@ -9,13 +9,16 @@ import SafariServices
 import Security
 import SwiftUI
 import Sparkle
+import UserNotifications
 
 @main
-class AppDelegate: NSObject, NSApplicationDelegate {
+class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
 
     private var updaterController: SPUStandardUpdaterController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self
+
         guard let window = NSApp.windows.first else { return }
 
         window.title = "CRM Notificator"
@@ -66,6 +69,29 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             "configured": updaterController != nil,
             "automaticChecks": updaterController?.updater.automaticallyChecksForUpdates ?? false
         ]
+    }
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let shouldOpenCRM = response.notification.request.content.userInfo[
+            "crmNotificatorOpenCRM"
+        ] as? Bool == true
+
+        guard shouldOpenCRM else {
+            completionHandler()
+            return
+        }
+
+        SFSafariApplication.dispatchMessage(
+            withName: "crmNotificator.openExistingCRMTab",
+            toExtensionWithIdentifier: extensionBundleIdentifier,
+            userInfo: nil
+        ) { _ in
+            completionHandler()
+        }
     }
 
     private func openSafariSettings() {

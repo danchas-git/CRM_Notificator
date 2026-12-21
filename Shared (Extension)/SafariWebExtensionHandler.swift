@@ -322,6 +322,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             content.title = sender.isEmpty ? "Easy-MO" : "Easy-MO — \(sender)"
             content.body = text.isEmpty ? "Появилось новое сообщение" : text
             content.sound = soundEnabled ? .default : nil
+            content.userInfo = ["crmNotificatorOpenCRM": true]
 
             let trigger = UNTimeIntervalNotificationTrigger(
                 timeInterval: 1,

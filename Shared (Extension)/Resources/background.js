@@ -15,6 +15,24 @@ function sendToNative(message) {
   });
 }
 
+const crmAddress = "https://school.easy-mo.ru/customers-messages";
+const nativePort = browser.runtime.connectNative("com.example.crmnotificator");
+
+nativePort.onMessage.addListener((message) => {
+  if (message?.name !== "crmNotificator.openExistingCRMTab") return;
+
+  browser.tabs.query({ url: `${crmAddress}*` }, (tabs) => {
+    const crmTab = tabs?.find((tab) => Number.isInteger(tab.id));
+    if (!crmTab) return;
+
+    browser.tabs.update(crmTab.id, { active: true }, () => {
+      if (Number.isInteger(crmTab.windowId)) {
+        browser.windows.update(crmTab.windowId, { focused: true });
+      }
+    });
+  });
+});
+
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
   let nativeMessage;
 
