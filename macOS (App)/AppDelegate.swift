@@ -43,11 +43,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
                 updaterConfigured: updaterController != nil,
                 version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0",
                 automaticChecks: updaterController?.updater.automaticallyChecksForUpdates ?? false,
-                onCheckUpdates: { [weak self] in _ = self?.checkForUpdates() },
+                onCheckUpdates: { [weak self] in self?.checkForUpdates() ?? false },
                 onAutomaticChecksChanged: { [weak self] enabled in
                     self?.setAutomaticChecks(enabled)
                 },
-                onOpenSafariSettings: { [weak self] in self?.openSafariSettings() }
+                onOpenSafariSettings: { [weak self] completion in
+                    guard let self else {
+                        completion("Приложение уже закрывается.")
+                        return
+                    }
+                    self.openSafariSettings(completion: completion)
+                }
             )
         )
     }
@@ -94,10 +100,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         }
     }
 
-    private func openSafariSettings() {
+    private func openSafariSettings(completion: @escaping (String?) -> Void) {
         SFSafariApplication.showPreferencesForExtension(
             withIdentifier: "dancha-s-apps.CRM-Notificator.Extension"
-        ) { _ in }
+        ) { error in
+            DispatchQueue.main.async {
+                completion(error?.localizedDescription)
+            }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -136,13 +146,15 @@ private struct MacSettingsView: View {
     let updaterConfigured: Bool
     let version: String
     let automaticChecks: Bool
-    let onCheckUpdates: () -> Void
+    let onCheckUpdates: () -> Bool
     let onAutomaticChecksChanged: (Bool) -> Void
-    let onOpenSafariSettings: () -> Void
+    let onOpenSafariSettings: (@escaping (String?) -> Void) -> Void
 
     @State private var selectedPage: SettingsPage? = .connection
     @State private var extensionEnabled: Bool?
     @State private var extensionCheckFailed = false
+    @State private var extensionErrorMessage = ""
+    @State private var safariSettingsStatus = ""
     @State private var topicInput = ""
     @State private var topicConfigured = false
     @State private var topicStatus = ""
@@ -159,9 +171,9 @@ private struct MacSettingsView: View {
         updaterConfigured: Bool,
         version: String,
         automaticChecks: Bool,
-        onCheckUpdates: @escaping () -> Void,
+        onCheckUpdates: @escaping () -> Bool,
         onAutomaticChecksChanged: @escaping (Bool) -> Void,
-        onOpenSafariSettings: @escaping () -> Void
+        onOpenSafariSettings: @escaping (@escaping (String?) -> Void) -> Void
     ) {
         self.updaterConfigured = updaterConfigured
         self.version = version
@@ -285,7 +297,13 @@ private struct MacSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     HStack(spacing: 10) {
-                        Button("Открыть настройки расширений Safari…", action: onOpenSafariSettings)
+                        Button("Открыть настройки расширений Safari…") {
+                            safariSettingsStatus = "Открываю настройки Safari…"
+                            onOpenSafariSettings { error in
+                                safariSettingsStatus = error.map { "Не удалось открыть настройки Safari: \($0)" }
+                                    ?? "Настройки Safari открыты."
+                            }
+                        }
                             .buttonStyle(.borderedProminent)
                         Button {
                             refreshExtensionState()
@@ -294,6 +312,12 @@ private struct MacSettingsView: View {
                         }
                         .buttonStyle(.bordered)
                         .help("Обновить состояние расширения")
+                    }
+                    if !safariSettingsStatus.isEmpty {
+                        Text(safariSettingsStatus)
+                            .font(.footnote)
+                            .foregroundStyle(safariSettingsStatus.hasPrefix("Не удалось") ? Color.red : Color.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -392,6 +416,11 @@ private struct MacSettingsView: View {
                             .font(.callout)
                             .foregroundStyle(.red)
                     }
+
+                    Text("Тестовое уведомление отправляется напрямую и не зависит от переключателя iPhone. Сообщения из CRM учитывают этот переключатель.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
 
                     Text("Если переключатель включён, но баннеры не появляются, проверь системное разрешение macOS.")
                         .font(.footnote)
@@ -547,8 +576,9 @@ private struct MacSettingsView: View {
                         .foregroundStyle(.secondary)
 
                     Button("Проверить обновления") {
-                        updateStatus = "Проверяю обновления…"
-                        onCheckUpdates()
+                        updateStatus = onCheckUpdates()
+                            ? "Проверяю обновления… Если установлена последняя версия, отдельное окно может не появиться."
+                            : "Проверка обновлений не запущена: настройки Sparkle отсутствуют в этой сборке."
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(!updaterConfigured)
@@ -617,7 +647,7 @@ private struct MacSettingsView: View {
         case .some(true): "Safari разрешено запускать расширение. Настрой ntfy и тестовый пуш в разделе «Уведомления»."
         case .some(false): "Включи расширение в Safari. После изменения состояние здесь обновится автоматически."
         case .none: extensionCheckFailed
-            ? "Открой Safari и попробуй обновить состояние ещё раз."
+            ? "Ошибка Safari: \(extensionErrorMessage). Проверь, что приложение и расширение установлены из одной сборки."
             : "Проверяем, разрешено ли Safari запускать расширение."
         }
     }
@@ -655,9 +685,11 @@ private struct MacSettingsView: View {
                 guard error == nil, let state else {
                     extensionCheckFailed = true
                     extensionEnabled = nil
+                    extensionErrorMessage = error?.localizedDescription ?? "Safari не вернул состояние расширения."
                     return
                 }
                 extensionCheckFailed = false
+                extensionErrorMessage = ""
                 extensionEnabled = state.isEnabled
             }
         }
