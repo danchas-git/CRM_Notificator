@@ -126,15 +126,6 @@
 		72EB1A2530D597530096A403 /* Exceptions for "Shared (Extension)" folder in "CRM_Notificator Extension (macOS)" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Resources/_locales,
-				Resources/background.js,
-				Resources/content.js,
-				Resources/images,
-				Resources/manifest.json,
-				Resources/popup.css,
-				Resources/popup.html,
-				Resources/popup.js,
-				SafariWebExtensionHandler.swift,
 			);
 			target = 72EB19EC30D597530096A403 /* CRM_Notificator Extension (macOS) */;
 		};
@@ -340,6 +331,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				72EB19F130D597530096A403 /* macOS (Extension) */,
+				72EB19B730D597530096A403 /* Shared (Extension) */,
 			);
 			name = "CRM_Notificator Extension (macOS)";
 			packageProductDependencies = (
