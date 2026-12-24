@@ -82,6 +82,26 @@
 
   const recentNotifications = new Map();
 
+  function selectUnansweredDialogs(attempt = 0) {
+    const link = [...document.querySelectorAll(".nav-dialogs > li > a")]
+      .find((item) => item.textContent.replace(/\s+/g, " ").trim().includes("Без ответа"));
+
+    if (link) {
+      const tab = link.closest("li");
+      if (!tab?.classList.contains("active")) link.click();
+      return;
+    }
+
+    if (attempt < 20) {
+      setTimeout(() => selectUnansweredDialogs(attempt + 1), 250);
+    }
+  }
+
+  browser.runtime.onMessage.addListener((message) => {
+    if (message?.type !== "OPEN_UNANSWERED_DIALOGS") return;
+    selectUnansweredDialogs();
+  });
+
   function readCount() {
     const tabList = document.querySelector(".nav-dialogs");
     if (!tabList) return null;

@@ -161,6 +161,7 @@ private struct MacSettingsView: View {
     @State private var testStatus = ""
     @State private var testSending = false
     @State private var settingsStatus = ""
+    @State private var expandedFAQ: String?
     @State private var phonePushEnabled = true
     @State private var macAlertsEnabled = true
     @State private var macSoundEnabled = true
@@ -618,15 +619,12 @@ private struct MacSettingsView: View {
 
             GroupBox("Обратная связь") {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Есть вопрос или идея? Напиши разработчику.")
+                    Text("Если возникла проблема, отправь обращение через Telegram-бот поддержки. Он создаст тикет и передаст его разработчику.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                    Button("Написать отзыв") {
-                        if let url = URL(string: "mailto:?subject=CRM%20Notificator%20%E2%80%94%20обратная%20связь") {
-                            NSWorkspace.shared.open(url)
-                        }
-                    }
-                    .buttonStyle(.bordered)
+                    Label("Telegram-бот поддержки подключается", systemImage: "paperplane")
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 4)
@@ -665,16 +663,36 @@ private struct MacSettingsView: View {
     }
 
     private func faq(_ question: String, answer: String) -> some View {
-        DisclosureGroup(question) {
-            Text(answer)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 7)
-                .padding(.bottom, 9)
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    expandedFAQ = expandedFAQ == question ? nil : question
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    Text(question)
+                        .font(.body.weight(.medium))
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    Image(systemName: expandedFAQ == question ? "chevron.up" : "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+                .padding(.vertical, 12)
+            }
+            .buttonStyle(.plain)
+
+            if expandedFAQ == question {
+                Text(answer)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 1)
+                    .padding(.bottom, 12)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
-        .font(.body.weight(.medium))
-        .padding(.vertical, 10)
     }
 
     private func refreshExtensionState() {

@@ -15,22 +15,46 @@ function sendToNative(message) {
   });
 }
 
-const crmAddress = "https://school.easy-mo.ru/customers-messages";
+const crmAddressPattern = "https://school.easy-mo.ru/customers-messages*";
 const nativePort = browser.runtime.connectNative("com.example.crmnotificator");
 
 nativePort.onMessage.addListener((message) => {
   if (message?.name !== "crmNotificator.openExistingCRMTab") return;
 
-  browser.tabs.query({ url: `${crmAddress}*` }, (tabs) => {
+  browser.tabs.query({ url: crmAddressPattern }, (tabs) => {
     const crmTab = tabs?.find((tab) => Number.isInteger(tab.id));
-    if (!crmTab) return;
+    if (!crmTab) {
+      console.warn("CRM Notificator: открытая вкладка Easy-MO не найдена");
+      return;
+    }
 
-    browser.tabs.update(crmTab.id, { active: true }, () => {
-      if (Number.isInteger(crmTab.windowId)) {
-        browser.windows.update(crmTab.windowId, { focused: true });
-      }
-    });
+    const activateTab = () => {
+      browser.tabs.update(crmTab.id, { active: true }, () => {
+        if (browser.runtime.lastError) {
+          console.warn("CRM Notificator: не удалось активировать вкладку Easy-MO", browser.runtime.lastError.message);
+          return;
+        }
+
+        browser.tabs.sendMessage(crmTab.id, { type: "OPEN_UNANSWERED_DIALOGS" }, () => {
+          if (browser.runtime.lastError) {
+            console.warn("CRM Notificator: вкладка открыта, но не удалось выбрать «Без ответа»", browser.runtime.lastError.message);
+          }
+        });
+      });
+    };
+
+    if (Number.isInteger(crmTab.windowId) && browser.windows?.update) {
+      browser.windows.update(crmTab.windowId, { focused: true }, activateTab);
+    } else {
+      activateTab();
+    }
   });
+});
+
+nativePort.onDisconnect.addListener(() => {
+  if (browser.runtime.lastError) {
+    console.warn("CRM Notificator: потеряно соединение с приложением", browser.runtime.lastError.message);
+  }
 });
 
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
