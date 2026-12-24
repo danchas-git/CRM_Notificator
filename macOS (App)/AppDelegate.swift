@@ -497,7 +497,7 @@ private struct MacSettingsView: View {
 
     private func savePreference(_ account: String, value: Bool) {
         guard KeychainNotificationStore.saveBoolean(account, value: value) else {
-            settingsStatus = "Не удалось сохранить настройку в Связку ключей macOS."
+            settingsStatus = "Не удалось сохранить настройку в общий контейнер приложения."
             return
         }
         settingsStatus = ""
@@ -668,6 +668,7 @@ private enum KeychainNotificationStore {
     private static let topicService = "CRM_Notificator.ntfy"
     private static let topicAccount = "topic"
     private static let settingsService = "CRM_Notificator.settings"
+    private static let settingsSuiteName = "ZG56ASH4H9.CRM_Notificator.shared"
 
     private static var sharedGroup: String? {
         Bundle.main.infoDictionary?["CRMSharedKeychainAccessGroup"] as? String
@@ -696,14 +697,41 @@ private enum KeychainNotificationStore {
     }
 
     static func loadBoolean(_ account: String, defaultValue: Bool) -> Bool {
-        guard let value = readString(service: settingsService, account: account, group: sharedGroup) else {
+        guard let defaults = UserDefaults(suiteName: settingsSuiteName) else {
             return defaultValue
         }
-        return value == "1"
+
+        if defaults.object(forKey: account) != nil {
+            return defaults.bool(forKey: account)
+        }
+
+        // Migrate the previous value once. Only the ntfy topic remains in Keychain.
+        let legacyQuery = query(service: settingsService, account: account, group: sharedGroup)
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(legacyQuery.merging([
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]) { _, new in new } as CFDictionary, &result)
+
+        if status == errSecSuccess,
+           let data = result as? Data,
+           let value = String(data: data, encoding: .utf8) {
+            let enabled = value == "1"
+            defaults.set(enabled, forKey: account)
+            SecItemDelete(legacyQuery as CFDictionary)
+            return enabled
+        }
+
+        if status == errSecItemNotFound {
+            defaults.set(defaultValue, forKey: account)
+        }
+        return defaultValue
     }
 
     static func saveBoolean(_ account: String, value: Bool) -> Bool {
-        saveString(value ? "1" : "0", service: settingsService, account: account, group: sharedGroup)
+        guard let defaults = UserDefaults(suiteName: settingsSuiteName) else { return false }
+        defaults.set(value, forKey: account)
+        return true
     }
 
     private static func query(service: String, account: String, group: String?) -> [String: Any] {

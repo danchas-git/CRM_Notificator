@@ -8,6 +8,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
     private let keychainService = "CRM_Notificator.ntfy"
     private let keychainAccount = "topic"
     private let ntfyServer = "https://ntf-ai.app"
+    private let settingsSuiteName = "ZG56ASH4H9.CRM_Notificator.shared"
 
     func beginRequest(with context: NSExtensionContext) {
         guard
@@ -135,12 +136,9 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
     }
 
     private func loadBoolean(_ account: String, defaultValue: Bool = true) -> Bool {
-        guard let value = readString(
-            service: "CRM_Notificator.settings",
-            account: account,
-            group: sharedKeychainGroup
-        ) else { return defaultValue }
-        return value == "1"
+        guard let defaults = UserDefaults(suiteName: settingsSuiteName),
+              defaults.object(forKey: account) != nil else { return defaultValue }
+        return defaults.bool(forKey: account)
     }
 
     private func sendNotification(
