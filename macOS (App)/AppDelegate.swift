@@ -187,12 +187,16 @@ private struct MacSettingsView: View {
     }
 
     var body: some View {
-        Group {
-            if #available(macOS 13.0, *) {
-                modernLayout
-            } else {
-                legacyLayout
-            }
+        HStack(spacing: 0) {
+            sidebar
+                .frame(width: 238)
+                .frame(maxHeight: .infinity)
+
+            Divider()
+
+            detailView
+                .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(nsColor: .windowBackgroundColor))
         }
         .task {
             refreshExtensionState()
@@ -205,30 +209,6 @@ private struct MacSettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshExtensionState()
         }
-    }
-
-    @available(macOS 13.0, *)
-    private var modernLayout: some View {
-        NavigationSplitView {
-            sidebar
-                .navigationSplitViewColumnWidth(min: 195, ideal: 230, max: 280)
-        } detail: {
-            detailView
-                .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .windowBackgroundColor))
-        }
-        .navigationSplitViewStyle(.balanced)
-        .tint(.accentColor)
-    }
-
-    private var legacyLayout: some View {
-        NavigationView {
-            sidebar
-            detailView
-                .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .windowBackgroundColor))
-        }
-        .navigationViewStyle(DoubleColumnNavigationViewStyle())
     }
 
     private var sidebar: some View {
