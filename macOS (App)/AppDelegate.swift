@@ -212,7 +212,7 @@ private struct MacSettingsView: View {
         NavigationSplitView {
             sidebar
                 .navigationSplitViewColumnWidth(min: 195, ideal: 230, max: 280)
-
+        } detail: {
             detailView
                 .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(nsColor: .windowBackgroundColor))
