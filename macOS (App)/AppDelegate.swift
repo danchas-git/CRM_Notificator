@@ -223,7 +223,7 @@ private struct MacSettingsView: View {
 
     private var legacyLayout: some View {
         NavigationView {
-            legacySidebar
+            sidebar
             detailView
                 .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(nsColor: .windowBackgroundColor))
@@ -231,74 +231,43 @@ private struct MacSettingsView: View {
         .navigationViewStyle(DoubleColumnNavigationViewStyle())
     }
 
-    @available(macOS 13.0, *)
     private var sidebar: some View {
-        List(selection: $selectedPage) {
-            Section("Настройка") {
-                navigationRow(.connection)
-                navigationRow(.notifications)
-            }
-
-            Section("Приложение") {
-                navigationRow(.updates)
-            }
-
-            Section("Поддержка") {
-                navigationRow(.help)
-            }
-        }
-        .listStyle(.sidebar)
-        .scrollDisabled(true)
-        .accessibilityLabel("Разделы CRM Notificator")
-    }
-
-    @available(macOS 13.0, *)
-    private func navigationRow(_ page: SettingsPage) -> some View {
-        NavigationLink(value: page) {
-            Label(page.title, systemImage: page.symbol)
-        }
-    }
-
-    private var legacySidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            legacySection("Настройка", pages: [.connection, .notifications])
-            legacySection("Приложение", pages: [.updates])
-            legacySection("Поддержка", pages: [.help])
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 12)
-        .padding(.top, 16)
-        .frame(minWidth: 195, idealWidth: 230, maxWidth: 280, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(nsColor: .controlBackgroundColor))
-    }
-
-    private func legacySection(_ title: String, pages: [SettingsPage]) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title.uppercased())
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 9)
-                .padding(.top, 12)
-                .padding(.bottom, 4)
-
-            ForEach(pages) { page in
-                Button {
-                    selectedPage = page
-                } label: {
-                    Label(page.title, systemImage: page.symbol)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(spacing: 3) {
+                ForEach(SettingsPage.allCases) { page in
+                    Button {
+                        selectedPage = page
+                    } label: {
+                        HStack(spacing: 9) {
+                            Image(systemName: page.symbol)
+                                .frame(width: 17)
+                            Text(page.title)
+                            Spacer(minLength: 0)
+                        }
+                        .font(.system(size: 12))
+                        .foregroundStyle(selectedPage == page ? Color.accentColor : Color.primary)
                         .padding(.horizontal, 9)
-                        .frame(height: 30)
+                        .frame(height: 31)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .background {
                             if selectedPage == page {
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(Color.primary.opacity(0.09))
+                                RoundedRectangle(cornerRadius: 7)
+                                    .fill(Color.accentColor.opacity(0.14))
                             }
                         }
+                        .contentShape(RoundedRectangle(cornerRadius: 7))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
+
+            Spacer(minLength: 10)
         }
+        .padding(.horizontal, 11)
+        .padding(.top, 22)
+        .padding(.bottom, 12)
+        .frame(minWidth: 205, idealWidth: 238, maxWidth: 270, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(nsColor: .controlBackgroundColor))
     }
 
     @ViewBuilder
