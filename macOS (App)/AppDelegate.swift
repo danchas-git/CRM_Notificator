@@ -115,7 +115,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     }
 }
 
-private enum SettingsPage: String, CaseIterable, Identifiable {
+private enum SettingsPage: String, CaseIterable, Identifiable, Hashable {
     case connection
     case notifications
     case updates
@@ -162,6 +162,7 @@ private struct MacSettingsView: View {
     @State private var testSending = false
     @State private var settingsStatus = ""
     @State private var expandedFAQ: String?
+    @State private var tutorialExpanded = false
     @State private var phonePushEnabled = true
     @State private var macAlertsEnabled = true
     @State private var macSoundEnabled = true
@@ -186,14 +187,13 @@ private struct MacSettingsView: View {
     }
 
     var body: some View {
-        NavigationView {
-            sidebar
-
-            detailView
-                .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .windowBackgroundColor))
+        Group {
+            if #available(macOS 13.0, *) {
+                modernLayout
+            } else {
+                legacyLayout
+            }
         }
-        .navigationViewStyle(DoubleColumnNavigationViewStyle())
         .task {
             refreshExtensionState()
             refreshNotificationSettings()
@@ -207,43 +207,98 @@ private struct MacSettingsView: View {
         }
     }
 
+    @available(macOS 13.0, *)
+    private var modernLayout: some View {
+        NavigationSplitView {
+            sidebar
+                .navigationSplitViewColumnWidth(min: 195, ideal: 230, max: 280)
+
+            detailView
+                .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(nsColor: .windowBackgroundColor))
+        }
+        .navigationSplitViewStyle(.balanced)
+        .tint(.accentColor)
+    }
+
+    private var legacyLayout: some View {
+        NavigationView {
+            legacySidebar
+            detailView
+                .frame(minWidth: 500, maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(nsColor: .windowBackgroundColor))
+        }
+        .navigationViewStyle(DoubleColumnNavigationViewStyle())
+    }
+
+    @available(macOS 13.0, *)
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(spacing: 3) {
-                ForEach(SettingsPage.allCases) { page in
-                    Button {
-                        selectedPage = page
-                    } label: {
-                        HStack(spacing: 9) {
-                            Image(systemName: page.symbol)
-                                .frame(width: 17)
-                            Text(page.title)
-                            Spacer(minLength: 0)
-                        }
-                        .font(.system(size: 12))
-                        .foregroundStyle(selectedPage == page ? Color.accentColor : Color.primary)
-                        .padding(.horizontal, 9)
-                        .frame(height: 31)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background {
-                            if selectedPage == page {
-                                RoundedRectangle(cornerRadius: 7)
-                                    .fill(Color.accentColor.opacity(0.14))
-                            }
-                        }
-                        .contentShape(RoundedRectangle(cornerRadius: 7))
-                    }
-                    .buttonStyle(.plain)
-                }
+        List(selection: $selectedPage) {
+            Section("Настройка") {
+                navigationRow(.connection)
+                navigationRow(.notifications)
             }
 
-            Spacer(minLength: 10)
+            Section("Приложение") {
+                navigationRow(.updates)
+            }
+
+            Section("Поддержка") {
+                navigationRow(.help)
+            }
         }
-        .padding(.horizontal, 11)
-        .padding(.top, 22)
-        .padding(.bottom, 12)
-        .frame(minWidth: 205, idealWidth: 238, maxWidth: 270, maxHeight: .infinity, alignment: .topLeading)
+        .listStyle(.sidebar)
+        .scrollDisabled(true)
+        .accessibilityLabel("Разделы CRM Notificator")
+    }
+
+    @available(macOS 13.0, *)
+    private func navigationRow(_ page: SettingsPage) -> some View {
+        NavigationLink(value: page) {
+            Label(page.title, systemImage: page.symbol)
+        }
+    }
+
+    private var legacySidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            legacySection("Настройка", pages: [.connection, .notifications])
+            legacySection("Приложение", pages: [.updates])
+            legacySection("Поддержка", pages: [.help])
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 16)
+        .frame(minWidth: 195, idealWidth: 230, maxWidth: 280, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    private func legacySection(_ title: String, pages: [SettingsPage]) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title.uppercased())
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 9)
+                .padding(.top, 12)
+                .padding(.bottom, 4)
+
+            ForEach(pages) { page in
+                Button {
+                    selectedPage = page
+                } label: {
+                    Label(page.title, systemImage: page.symbol)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 9)
+                        .frame(height: 30)
+                        .background {
+                            if selectedPage == page {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(Color.primary.opacity(0.09))
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     @ViewBuilder
@@ -336,9 +391,9 @@ private struct MacSettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             pageHeading("Уведомления", subtitle: "Подключи ntfy и проверь доставку на iPhone.")
 
-            GroupBox("Подключение ntfy") {
+            GroupBox("Уведомления на iPhone") {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Введи тему, на которую подписано приложение notif на iPhone. Тема хранится в Связке ключей macOS и не показывается после сохранения.")
+                    Text("Укажи личную тему, на которую подписано notif. Тема хранится в Связке ключей macOS и скрывается после сохранения.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -364,19 +419,15 @@ private struct MacSettingsView: View {
                             .font(.callout)
                             .foregroundStyle(topicStatus.hasPrefix("Ошибка") ? Color.red : Color.secondary)
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(4)
-            }
 
-            GroupBox("Тестовое уведомление") {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Отправит настоящий тестовый пуш через ntfy на тему, сохранённую выше.")
+                    Divider()
+
+                    Text("Отправь тестовый пуш, чтобы проверить доставку на iPhone.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Button(testSending ? "Отправляю…" : "Отправить тестовое уведомление") {
+                    Button(testSending ? "Отправляю…" : "Тестовое уведомление") {
                         sendTestNotification()
                     }
                     .buttonStyle(.borderedProminent)
@@ -438,7 +489,8 @@ private struct MacSettingsView: View {
                 .padding(4)
             }
 
-            GroupBox("Настройка по шагам") {
+            GroupBox {
+                DisclosureGroup(isExpanded: $tutorialExpanded) {
                 VStack(alignment: .leading, spacing: 14) {
                     Link(destination: URL(string: "https://apps.apple.com/us/app/notif-ntfy-client/id6787782178")!) {
                         Label("Скачать notif — NTFY Client из App Store", systemImage: "arrow.down.app")
@@ -456,6 +508,11 @@ private struct MacSettingsView: View {
                     instructionRow("5", title: "Проверь доставку", detail: "Нажми «Отправить тестовое уведомление». Пуш должен прийти на iPhone. После этого новые сообщения Easy-MO будут приходить в эту тему.")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 12)
+                } label: {
+                    Label("Настройка по шагам", systemImage: "list.number")
+                        .font(.headline)
+                }
                 .padding(4)
             }
 
